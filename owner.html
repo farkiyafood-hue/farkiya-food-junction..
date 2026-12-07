@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Farkiya Owner Dashboard</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#171717">
+<link rel="manifest" href="owner-manifest.json">
+<link rel="apple-touch-icon" href="assets/logo.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Farkiya Owner">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f5f5f5;color:#202020;font-family:Arial,sans-serif;padding-bottom:30px}
@@ -18,8 +26,10 @@ button{border:0;border-radius:9px;padding:11px 14px;font-weight:bold;cursor:poin
 .primary{background:#222;color:white;width:100%;margin-top:8px}
 .logout{background:#444;color:white;float:right}
 .section-title{font-size:17px;margin:22px 0 12px}
+.dateline{font-size:12px;color:#888;font-weight:normal}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:11px}
 .stat,.table-card,.order{background:white;padding:15px;border-radius:14px;border:1px solid #eee}
+.stat.wide{grid-column:span 2}
 .stat span{font-size:12px;color:#777}
 .stat strong{display:block;font-size:25px;margin-top:8px}
 .tables{display:grid;grid-template-columns:repeat(2,1fr);gap:11px}
@@ -47,9 +57,11 @@ button{border:0;border-radius:9px;padding:11px 14px;font-weight:bold;cursor:poin
 .sound{width:100%;background:#e6bd70;color:#111;padding:13px;font-size:14px;margin-top:6px}
 .sound.on{background:#e1f5e8;color:#237442}
 .alert{background:#fff0d5;color:#94600a;border:1px solid #f0cf8a;padding:13px;border-radius:12px;margin-top:12px;font-weight:bold;text-align:center;cursor:pointer}
+.histlink{display:block;text-align:center;background:#171717;color:#d5b36a;text-decoration:none;padding:13px;border-radius:12px;font-weight:bold;font-size:14px;margin-top:10px}
 .order.pending{border-left:5px solid #e6a100}
 .badge{display:inline-block;font-size:12px;font-weight:bold;padding:5px 9px;border-radius:8px;background:#222;color:#fff;margin-top:6px}
 .badge.del{background:#7a3e00}
+.old{display:block;width:max-content;font-size:11px;font-weight:bold;background:#ffe3e0;color:#b00020;padding:4px 8px;border-radius:8px;margin-top:6px}
 .cust{font-size:13px;line-height:1.8;background:#faf6ec;border-radius:10px;padding:10px;margin-top:10px}
 .cust a{color:#1764a2;font-weight:bold;text-decoration:none}
 </style>
@@ -78,13 +90,15 @@ button{border:0;border-radius:9px;padding:11px 14px;font-weight:bold;cursor:poin
 
     <button class="sound" id="soundBtn">🔔 Sound ON karein (naye order par beep)</button>
     <div id="alertBox" class="alert hidden"></div>
+    <a class="histlink" href="owner-history.html">📅 Saare Orders — Date wise dekhein</a>
 
-    <h3 class="section-title">Today's Overview</h3>
+    <h3 class="section-title">Today's Overview <span class="dateline" id="todayLabel"></span></h3>
     <div class="stats">
       <div class="stat"><span>Total Orders</span><strong id="totalOrders">0</strong></div>
       <div class="stat"><span>Pending</span><strong id="pendingCount">0</strong></div>
       <div class="stat"><span>Accepted</span><strong id="acceptedCount">0</strong></div>
       <div class="stat"><span>Completed</span><strong id="completedCount">0</strong></div>
+      <div class="stat wide"><span>Aaj ki Bikri (Completed orders)</span><strong id="salesToday">₹0</strong></div>
     </div>
 
     <h3 class="section-title">Your Tables</h3>
@@ -95,7 +109,7 @@ button{border:0;border-radius:9px;padding:11px 14px;font-weight:bold;cursor:poin
       <div class="table-card"><h3>Table 4</h3><p>2 Chairs</p></div>
     </div>
 
-    <h3 class="section-title">Customer Orders</h3>
+    <h3 class="section-title">Aaj ke Orders</h3>
     <div class="filter">
       <button class="active" data-filter="All">All</button>
       <button data-filter="Pending">Pending</button>
@@ -117,6 +131,9 @@ import {
 
 import {
   collection,
+  query,
+  orderBy,
+  limit,
   onSnapshot,
   doc,
   updateDoc
@@ -138,6 +155,17 @@ let stopOrders = null;
 let firstLoad = true;
 
 const norm = s => String(s || "").toLowerCase();
+const dayKey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+let lastDay = dayKey(new Date());
+
+/* Raat 12 baje din badle to dashboard apne aap naye din par aa jaye */
+setInterval(() => {
+  const k = dayKey(new Date());
+  if (k !== lastDay) {
+    lastDay = k;
+    refreshView();
+  }
+}, 30000);
 
 /* ---------- Notification: beep, vibrate, title flash ---------- */
 let audioCtx = null, soundOn = false, wakeLock = null, flashTimer = null;
@@ -279,7 +307,9 @@ function listenForOrders() {
   message.textContent = "ऑर्डर लोड हो रहे हैं...";
   firstLoad = true;
 
-  stopOrders = onSnapshot(collection(db, "orders"), (snapshot) => {
+  const q = query(collection(db, "orders"), orderBy("createdAt", "desc"), limit(200));
+
+  stopOrders = onSnapshot(q, (snapshot) => {
     let fresh = 0;
     if (!firstLoad) {
       snapshot.docChanges().forEach(c => {
@@ -293,27 +323,44 @@ function listenForOrders() {
       ...item.data()
     }));
 
-    orders.sort((a, b) => {
-      const ta = a.createdAt?.toMillis?.() || 0;
-      const tb = b.createdAt?.toMillis?.() || 0;
-      return tb - ta;
-    });
-
-    updateStats();
-    renderOrders();
-    message.textContent = orders.length ? "" : "अभी कोई ऑर्डर नहीं आया है।";
+    message.textContent = "";
+    refreshView();
     if (fresh) notifyNew(fresh);
   }, (error) => {
     message.textContent = "ऑर्डर लोड नहीं हुए। Firebase Rules जाँचें।";
   });
 }
 
+/* Aaj ke orders + purane wo orders jo abhi pending/accepted hain */
+function split() {
+  const today = dayKey(new Date());
+  const todays = [], old = [];
+  orders.forEach(o => {
+    const d = o.createdAt?.toDate?.();
+    if (!d || dayKey(d) === today) todays.push(o);
+    else if (["pending", "accepted"].includes(norm(o.status))) old.push(o);
+  });
+  return { todays, old, today };
+}
+
+function refreshView() {
+  document.getElementById("todayLabel").textContent =
+    "· " + new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", weekday: "short" });
+  updateStats();
+  renderOrders();
+}
+
 function updateStats() {
-  const count = s => orders.filter(o => norm(o.status) === s).length;
-  document.getElementById("totalOrders").textContent = orders.length;
+  const { todays } = split();
+  const count = s => todays.filter(o => norm(o.status) === s).length;
+  const sales = todays
+    .filter(o => norm(o.status) === "completed")
+    .reduce((n, o) => n + (Number(o.total) || 0), 0);
+  document.getElementById("totalOrders").textContent = todays.length;
   document.getElementById("pendingCount").textContent = count("pending");
   document.getElementById("acceptedCount").textContent = count("accepted");
   document.getElementById("completedCount").textContent = count("completed");
+  document.getElementById("salesToday").textContent = "₹" + sales.toLocaleString("en-IN");
 }
 
 function line(text) {
@@ -323,7 +370,8 @@ function line(text) {
 }
 
 function renderOrders() {
-  const filtered = orders.filter(o =>
+  const { todays, old, today } = split();
+  const filtered = [...old, ...todays].filter(o =>
     currentFilter === "All" || norm(o.status) === norm(currentFilter)
   );
 
@@ -332,7 +380,9 @@ function renderOrders() {
   if (!filtered.length) {
     const empty = document.createElement("div");
     empty.className = "empty";
-    empty.textContent = "इस कैटेगरी में अभी कोई ऑर्डर नहीं है।";
+    empty.textContent = currentFilter === "All"
+      ? "आज अभी कोई ऑर्डर नहीं आया है।"
+      : "इस कैटेगरी में अभी कोई ऑर्डर नहीं है।";
     orderList.appendChild(empty);
     return;
   }
@@ -340,6 +390,8 @@ function renderOrders() {
   filtered.forEach(o => {
     const status = norm(o.status);
     const isDelivery = o.type === "delivery";
+    const d = o.createdAt?.toDate?.();
+    const isOld = !!d && dayKey(d) !== today;
 
     const card = document.createElement("div");
     card.className = "order " + status;
@@ -351,7 +403,6 @@ function renderOrders() {
     const title = document.createElement("h3");
     title.textContent = "Order #" + o.id.slice(0, 5).toUpperCase();
     const when = document.createElement("small");
-    const d = o.createdAt?.toDate?.();
     when.textContent = d
       ? d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
       : "";
@@ -364,6 +415,13 @@ function renderOrders() {
       badge.textContent = "🍽️ Table " + tb + (o.chair ? " · Chair " + o.chair : "");
     }
     heading.append(title, when, badge);
+
+    if (isOld) {
+      const tag = document.createElement("span");
+      tag.className = "old";
+      tag.textContent = "⚠️ Purana order — abhi tak pura nahi hua";
+      heading.appendChild(tag);
+    }
 
     const pill = document.createElement("span");
     pill.className = "pill " + status;
@@ -451,6 +509,10 @@ document.querySelectorAll(".filter button").forEach(button => {
     renderOrders();
   });
 });
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 </script>
 </body>
-                                                   </html>
+                                           </html>
