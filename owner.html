@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="hi">
 <head>
@@ -45,6 +44,14 @@ button{border:0;border-radius:9px;padding:11px 14px;font-weight:bold;cursor:poin
 .note{font-size:12px;color:#888;text-align:center;margin:18px 0}
 .hidden{display:none}
 .error{color:#b00020;font-size:13px}
+.sound{width:100%;background:#e6bd70;color:#111;padding:13px;font-size:14px;margin-top:6px}
+.sound.on{background:#e1f5e8;color:#237442}
+.alert{background:#fff0d5;color:#94600a;border:1px solid #f0cf8a;padding:13px;border-radius:12px;margin-top:12px;font-weight:bold;text-align:center;cursor:pointer}
+.order.pending{border-left:5px solid #e6a100}
+.badge{display:inline-block;font-size:12px;font-weight:bold;padding:5px 9px;border-radius:8px;background:#222;color:#fff;margin-top:6px}
+.badge.del{background:#7a3e00}
+.cust{font-size:13px;line-height:1.8;background:#faf6ec;border-radius:10px;padding:10px;margin-top:10px}
+.cust a{color:#1764a2;font-weight:bold;text-decoration:none}
 </style>
 </head>
 <body>
@@ -68,6 +75,9 @@ button{border:0;border-radius:9px;padding:11px 14px;font-weight:bold;cursor:poin
     <p>लॉगिन: farkiyafood@gmail.com
       <button class="logout" id="logoutBtn">Logout</button>
     </p>
+
+    <button class="sound" id="soundBtn">🔔 Sound ON karein (naye order par beep)</button>
+    <div id="alertBox" class="alert hidden"></div>
 
     <h3 class="section-title">Today's Overview</h3>
     <div class="stats">
@@ -119,11 +129,106 @@ const dashboard = document.getElementById("dashboard");
 const loginError = document.getElementById("loginError");
 const orderList = document.getElementById("orderList");
 const message = document.getElementById("message");
+const alertBox = document.getElementById("alertBox");
+const soundBtn = document.getElementById("soundBtn");
 
 let orders = [];
 let currentFilter = "All";
 let stopOrders = null;
+let firstLoad = true;
 
+const norm = s => String(s || "").toLowerCase();
+
+/* ---------- Notification: beep, vibrate, title flash ---------- */
+let audioCtx = null, soundOn = false, wakeLock = null, flashTimer = null;
+const baseTitle = document.title;
+
+function drawSoundBtn() {
+  soundBtn.classList.toggle("on", soundOn);
+  soundBtn.textContent = soundOn
+    ? "🔔 Sound ON hai (band karne ke liye dabayein)"
+    : "🔔 Sound ON karein (naye order par beep)";
+}
+
+function beep() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  [0, 0.35, 0.7].forEach(off => {
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = "sine";
+    o.frequency.value = 880;
+    o.connect(g);
+    g.connect(audioCtx.destination);
+    g.gain.setValueAtTime(0.0001, t + off);
+    g.gain.exponentialRampToValueAtTime(0.5, t + off + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + off + 0.28);
+    o.start(t + off);
+    o.stop(t + off + 0.3);
+  });
+}
+
+async function keepAwake() {
+  try {
+    if ("wakeLock" in navigator && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    }
+  } catch (e) {}
+}
+function releaseWake() {
+  try { wakeLock && wakeLock.release(); } catch (e) {}
+  wakeLock = null;
+}
+
+soundBtn.addEventListener("click", async () => {
+  if (!soundOn) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      audioCtx = audioCtx || new AC();
+      try { await audioCtx.resume(); } catch (e) {}
+    }
+    soundOn = true;
+    beep();
+    keepAwake();
+  } else {
+    soundOn = false;
+    releaseWake();
+  }
+  drawSoundBtn();
+});
+
+function flashTitle() {
+  if (flashTimer) return;
+  let on = false;
+  flashTimer = setInterval(() => {
+    on = !on;
+    document.title = on ? "🔔 Naya Order!" : baseTitle;
+  }, 1000);
+}
+function stopFlash() {
+  clearInterval(flashTimer);
+  flashTimer = null;
+  document.title = baseTitle;
+  alertBox.classList.add("hidden");
+}
+alertBox.addEventListener("click", stopFlash);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    stopFlash();
+    if (soundOn) keepAwake();
+  }
+});
+
+function notifyNew(n) {
+  alertBox.textContent = "🔔 " + n + " naya order aaya! (dabakar band karein)";
+  alertBox.classList.remove("hidden");
+  if (soundOn) beep();
+  if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+  flashTitle();
+}
+
+/* ---------- Login ---------- */
 document.getElementById("loginBtn").addEventListener("click", async () => {
   loginError.textContent = "";
   const email = document.getElementById("email").value.trim();
@@ -165,13 +270,24 @@ onAuthStateChanged(auth, (user) => {
 
   loginBox.classList.add("hidden");
   dashboard.classList.remove("hidden");
+  drawSoundBtn();
   listenForOrders();
 });
 
+/* ---------- Live orders ---------- */
 function listenForOrders() {
   message.textContent = "ऑर्डर लोड हो रहे हैं...";
+  firstLoad = true;
 
   stopOrders = onSnapshot(collection(db, "orders"), (snapshot) => {
+    let fresh = 0;
+    if (!firstLoad) {
+      snapshot.docChanges().forEach(c => {
+        if (c.type === "added" && !c.doc.metadata.hasPendingWrites) fresh++;
+      });
+    }
+    firstLoad = false;
+
     orders = snapshot.docs.map(item => ({
       id: item.id,
       ...item.data()
@@ -186,24 +302,29 @@ function listenForOrders() {
     updateStats();
     renderOrders();
     message.textContent = orders.length ? "" : "अभी कोई ऑर्डर नहीं आया है।";
+    if (fresh) notifyNew(fresh);
   }, (error) => {
     message.textContent = "ऑर्डर लोड नहीं हुए। Firebase Rules जाँचें।";
   });
 }
 
 function updateStats() {
+  const count = s => orders.filter(o => norm(o.status) === s).length;
   document.getElementById("totalOrders").textContent = orders.length;
-  document.getElementById("pendingCount").textContent =
-    orders.filter(o => o.status === "Pending").length;
-  document.getElementById("acceptedCount").textContent =
-    orders.filter(o => o.status === "Accepted").length;
-  document.getElementById("completedCount").textContent =
-    orders.filter(o => o.status === "Completed").length;
+  document.getElementById("pendingCount").textContent = count("pending");
+  document.getElementById("acceptedCount").textContent = count("accepted");
+  document.getElementById("completedCount").textContent = count("completed");
+}
+
+function line(text) {
+  const d = document.createElement("div");
+  d.textContent = text;
+  return d;
 }
 
 function renderOrders() {
   const filtered = orders.filter(o =>
-    currentFilter === "All" || o.status === currentFilter
+    currentFilter === "All" || norm(o.status) === norm(currentFilter)
   );
 
   orderList.replaceChildren();
@@ -217,63 +338,93 @@ function renderOrders() {
   }
 
   filtered.forEach(o => {
+    const status = norm(o.status);
+    const isDelivery = o.type === "delivery";
+
     const card = document.createElement("div");
-    card.className = "order";
+    card.className = "order " + status;
 
     const top = document.createElement("div");
     top.className = "order-top";
 
     const heading = document.createElement("div");
     const title = document.createElement("h3");
-    title.textContent = "Order #" + o.id.slice(0, 7);
-    const table = document.createElement("small");
-    table.textContent = "Table " + (o.tableNumber ?? "—");
-    heading.append(title, table);
+    title.textContent = "Order #" + o.id.slice(0, 5).toUpperCase();
+    const when = document.createElement("small");
+    const d = o.createdAt?.toDate?.();
+    when.textContent = d
+      ? d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+      : "";
+    const badge = document.createElement("div");
+    badge.className = "badge" + (isDelivery ? " del" : "");
+    if (isDelivery) {
+      badge.textContent = "🛵 Delivery";
+    } else {
+      const tb = o.table ?? o.tableNumber ?? "—";
+      badge.textContent = "🍽️ Table " + tb + (o.chair ? " · Chair " + o.chair : "");
+    }
+    heading.append(title, when, badge);
 
     const pill = document.createElement("span");
-    pill.className = "pill " + String(o.status || "").toLowerCase();
-    pill.textContent = o.status || "Unknown";
+    pill.className = "pill " + status;
+    pill.textContent = status ? status.charAt(0).toUpperCase() + status.slice(1) : "Unknown";
     top.append(heading, pill);
+    card.appendChild(top);
+
+    if (isDelivery) {
+      const cust = document.createElement("div");
+      cust.className = "cust";
+      cust.appendChild(line("👤 " + (o.name || "")));
+      const ph = document.createElement("div");
+      ph.append("📞 ");
+      const a = document.createElement("a");
+      const digits = String(o.phone || "").replace(/\D/g, "");
+      a.href = "tel:" + digits;
+      a.textContent = digits || "—";
+      ph.appendChild(a);
+      cust.appendChild(ph);
+      cust.appendChild(line("📍 " + (o.address || "")));
+      card.appendChild(cust);
+    }
 
     const items = document.createElement("div");
     items.className = "order-items";
-
     if (Array.isArray(o.items)) {
       o.items.forEach(item => {
-        const line = document.createElement("div");
         if (typeof item === "string") {
-          line.textContent = item;
+          items.appendChild(line(item));
         } else {
-          line.textContent =
-            (item.name || item.title || "Item") +
-            " × " + (item.quantity || item.qty || 1);
+          const q = item.qty || item.quantity || 1;
+          const p = Number(item.price) || 0;
+          items.appendChild(line(
+            (item.name || item.title || "Item") + " × " + q + (p ? " = ₹" + p * q : "")
+          ));
         }
-        items.appendChild(line);
       });
     }
 
     const total = document.createElement("div");
     total.className = "total";
-    total.textContent = "Total: ₹" + (o.total ?? 0);
+    total.textContent = "Total: ₹" + (o.total ?? 0) + " · 💵 Cash";
 
-    card.append(top, items, total);
+    card.append(items, total);
 
     const actions = document.createElement("div");
     actions.className = "actions";
 
-    if (o.status === "Pending") {
+    if (status === "pending") {
       const accept = document.createElement("button");
       accept.className = "accept";
       accept.textContent = "Accept Order";
-      accept.addEventListener("click", () => changeStatus(o.id, "Accepted"));
+      accept.addEventListener("click", () => changeStatus(o.id, "accepted"));
       actions.appendChild(accept);
     }
 
-    if (o.status === "Accepted") {
+    if (status === "accepted") {
       const complete = document.createElement("button");
       complete.className = "complete";
       complete.textContent = "Mark Completed";
-      complete.addEventListener("click", () => changeStatus(o.id, "Completed"));
+      complete.addEventListener("click", () => changeStatus(o.id, "completed"));
       actions.appendChild(complete);
     }
 
@@ -302,5 +453,4 @@ document.querySelectorAll(".filter button").forEach(button => {
 });
 </script>
 </body>
-  </html>
-  
+                                                   </html>
