@@ -1,0 +1,14 @@
+{
+  "name": "Farkiya Food Junction",
+  "short_name": "Farkiya",
+  "description": "Farkiya Food Junction se khana order karein",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090b09",
+  "theme_color": "#090b09",
+  "icons": [
+    { "src": "assets/logo.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
