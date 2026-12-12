@@ -71,6 +71,29 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 const CHAIRS = { 1: 4, 2: 4, 3: 2, 4: 2 };
 let mode = "", table = 0, chair = 0, busy = false, finished = false;
 
+/* Owner ke phone par notification (ntfy app) */
+const NTFY_TOPIC = "farkiya-orders-fbb1aacf33e1fd49";
+const OWNER_URL = "https://farkiyafood-hue.github.io/farkiya-owner/";
+function pingOwner(order, id) {
+  try {
+    const where = order.type === "dinein"
+      ? "Table " + order.table + " · Chair " + order.chair
+      : "Delivery";
+    fetch("https://ntfy.sh/", {
+      method: "POST",
+      keepalive: true,
+      body: JSON.stringify({
+        topic: NTFY_TOPIC,
+        title: "Naya Order #" + id.slice(0, 5).toUpperCase(),
+        message: where + " · ₹" + order.total,
+        priority: 5,
+        tags: ["bell"],
+        click: OWNER_URL
+      })
+    }).catch(() => {});
+  } catch (e) {}
+}
+
 function btn(label, cls, fn) {
   const b = document.createElement("button");
   b.type = "button";
@@ -204,6 +227,7 @@ $("place").onclick = async () => {
     const ref = await fs.addDoc(fs.collection(db, "orders"), order);
     finished = true;
     saveMine(ref.id);
+    pingOwner(order, ref.id);
     FCart.clear();
     location.href = "orders.html?new=" + encodeURIComponent(ref.id);
   } catch (e) {
