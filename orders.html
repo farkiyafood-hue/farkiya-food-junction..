@@ -1,0 +1,119 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b09"><title>Mere Orders | Farkiya Food Junction</title><link rel="stylesheet" href="assets/style.css">
+<style>
+.od{background:#182018;border-radius:16px;padding:14px;margin:12px 0}
+.od.new{border:1px solid #e6bd70}
+.od-id{font-weight:800;font-size:16px}
+.od-date{font-size:12px;opacity:.7;margin-top:2px}
+.od-tag{display:inline-block;font-size:12px;font-weight:700;background:#0f140f;border:1px solid rgba(255,255,255,.15);padding:4px 9px;border-radius:8px;margin-top:8px}
+.od-sub{font-size:13px;opacity:.8;margin-top:6px}
+.od-items{font-size:14px;line-height:1.7;margin:10px 0;opacity:.92}
+.od-total{display:flex;justify-content:space-between;font-weight:800;color:#e6bd70}
+.od-status{margin-top:12px;padding:11px;border-radius:12px;font-weight:600;font-size:14px}
+.st-pending{background:#3a2e10;color:#f0cf8a}
+.st-accepted{background:#10283a;color:#8cc8f5}
+.st-completed{background:#12301c;color:#8ee0a8}
+.steps{display:flex;gap:6px;margin-top:10px}
+.steps i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.15)}
+.steps i.on{background:#e6bd70}
+.ob{display:block;text-align:center;padding:14px;border-radius:14px;background:#e6bd70;color:#111;font-weight:800;text-decoration:none;margin-top:12px}
+.banner{background:#12301c;color:#8ee0a8;border-radius:14px;padding:13px;margin:12px 0;font-weight:600;text-align:center}
+.foot{font-size:12px;opacity:.6;text-align:center;margin:18px 0}
+</style></head>
+<body class="page-enter">
+<div class="wrap">
+  <div class="topbar"><a class="mini-brand" href="index.html"><img src="assets/logo.png" alt=""><span>Farkiya</span></a><a class="cart-link" href="menu.html">← Menu</a></div>
+  <header class="page-head"><h1>Mere Orders</h1><p>Aapke order yahan dikhte rahenge</p></header>
+  <div id="banner"></div>
+  <div id="list"></div>
+  <div id="none" class="od" style="display:none;text-align:center">Abhi tak koi order nahi kiya.<a href="menu.html" class="ob">Menu dekhein</a></div>
+  <p class="foot">Order ka status apne aap badalta rehta hai, page refresh karne ki zaroorat nahi.</p>
+</div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const KEY = "farkiya_my_orders";
+
+let list = [];
+try { list = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
+const newId = new URLSearchParams(location.search).get("new");
+
+let db = null, fs = null;
+try {
+  ({ db } = await import("./assets/firebase.js"));
+  fs = await import("https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js");
+} catch (e) { db = null; fs = null; }
+
+const MSG = {
+  pending:   ["⏳", "Aapka order owner ko bhej diya gaya hai. Owner ke dekhne ka intezaar hai.", 1],
+  accepted:  ["👨‍🍳", "Owner ne aapka order banana shuru kar diya hai.", 2],
+  completed: ["✅", "Aapka order poora ho gaya. Dhanyavaad!", 3]
+};
+
+function forget(id) {
+  try {
+    list = list.filter(x => x.id !== id);
+    localStorage.setItem(KEY, JSON.stringify(list));
+  } catch (e) {}
+}
+function checkEmpty() {
+  $("none").style.display = $("list").children.length ? "none" : "";
+}
+
+function draw(card, o, t) {
+  const st = String(o.status || "pending").toLowerCase();
+  const m = MSG[st] || MSG.pending;
+  const d = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : new Date(t || Date.now());
+  const when = d.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const tag = o.type === "delivery" ? "🛵 Delivery" : "🍽️ Table " + esc(o.table) + " · Chair " + esc(o.chair);
+  const addr = o.type === "delivery" ? '<div class="od-sub">📍 ' + esc(o.address) + "</div>" : "";
+  const items = (o.items || []).map(i =>
+    "<div>" + esc(i.name) + " × " + esc(i.qty) + " = ₹" + ((Number(i.price) || 0) * (Number(i.qty) || 1)) + "</div>"
+  ).join("");
+  let steps = "";
+  for (let i = 1; i <= 3; i++) steps += '<i class="' + (i <= m[2] ? "on" : "") + '"></i>';
+
+  card.innerHTML =
+    '<div class="od-id">Order #' + esc(card.dataset.id.slice(0, 5).toUpperCase()) + "</div>" +
+    '<div class="od-date">' + esc(when) + "</div>" +
+    '<div class="od-tag">' + tag + "</div>" + addr +
+    '<div class="od-items">' + items + "</div>" +
+    '<div class="od-total"><span>Total (💵 Cash)</span><span>₹' + esc(o.total) + "</span></div>" +
+    '<div class="od-status st-' + st + '">' + m[0] + " " + esc(m[1]) + "</div>" +
+    '<div class="steps">' + steps + "</div>";
+}
+
+if (newId) {
+  $("banner").innerHTML = '<div class="banner">✅ Order confirm ho gaya! Neeche aapka order dikh raha hai.</div>';
+}
+
+if (!list.length) {
+  $("none").style.display = "";
+} else {
+  const host = $("list");
+  list.forEach(entry => {
+    const card = document.createElement("div");
+    card.className = "od" + (entry.id === newId ? " new" : "");
+    card.dataset.id = entry.id;
+    card.textContent = "Load ho raha hai...";
+    host.appendChild(card);
+
+    if (!db || !fs) {
+      card.textContent = "Order ki jaankari abhi load nahi ho pa rahi. Thodi der baad dobara kholein.";
+      return;
+    }
+    fs.onSnapshot(fs.doc(db, "orders", entry.id), snap => {
+      if (!snap.exists()) {
+        card.remove();
+        forget(entry.id);
+        checkEmpty();
+        return;
+      }
+      draw(card, snap.data(), entry.t);
+    }, () => {
+      card.textContent = "Is order ki jaankari abhi load nahi ho pa rahi.";
+    });
+  });
+}
+</script>
+</body></html>
