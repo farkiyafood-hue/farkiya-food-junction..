@@ -10,140 +10,211 @@
 .ck-seg{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .ck-seg button{flex:1;min-width:110px;padding:11px;border-radius:12px;border:1px solid #e6bd70;background:transparent;color:#e6bd70;font-weight:700;cursor:pointer}
 .ck-seg button.on{background:#e6bd70;color:#111}
+.ck-seg button.ck-chg{flex:0 0 auto;min-width:0;border-style:dashed;font-weight:600}
 .ck-in{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:#0f140f;color:#fff;font-size:16px;margin:6px 0}
-.ck-lbl{font-size:13px;opacity:.8;margin-top:8px;display:block}
+.ck-lbl{font-size:13px;opacity:.8;margin-top:10px;display:block}
 .ck-btn{width:100%;padding:14px;border:0;border-radius:14px;background:#e6bd70;color:#111;font-size:17px;font-weight:800;cursor:pointer;margin-top:12px}
 .ck-btn:disabled{opacity:.6}
 .ck-err{color:#ff8a80;font-size:14px;margin-top:8px;min-height:18px}
-.ck-note{font-size:13px;opacity:.75;margin-top:6px}
-.ck-ok{text-align:center;padding:30px 10px}
+.ck-note{font-size:13px;opacity:.75;margin-top:8px}
+.ck-link{display:block;text-align:center;color:#e6bd70;margin:14px 0;font-weight:700;text-decoration:none}
 </style></head>
 <body class="page-enter">
 <div class="wrap">
   <div class="topbar"><a class="mini-brand" href="index.html"><img src="assets/logo.png" alt=""><span>Farkiya</span></a><a class="cart-link" href="menu.html">← Menu</a></div>
   <header class="page-head"><h1>Your Cart</h1></header>
 
-  <div id="empty" class="ck-card" style="display:none;text-align:center">Cart khali hai.<br><a href="menu.html" class="ck-btn" style="display:block;text-decoration:none;box-sizing:border-box">Menu dekhein</a></div>
+  <div id="empty" class="ck-card" style="display:none;text-align:center">Cart khali hai.<br><a href="menu.html" class="ck-btn" style="display:block;text-decoration:none;box-sizing:border-box">Menu dekhein</a><a href="orders.html" class="ck-link">📦 Mere Orders dekhein</a></div>
 
   <div id="main" style="display:none">
     <div class="ck-card"><div id="lines"></div><div class="ck-total"><span>Total</span><span id="total"></span></div></div>
+
     <div class="ck-card">
       <b>Order kaise karna hai?</b>
       <div class="ck-seg" id="modeSeg"></div>
-      <div id="dineBox"><span class="ck-lbl">Aap kis chair par baithe hain?</span><div class="ck-seg" id="chairSeg"></div></div>
-      <div id="delBox">
+      <div class="ck-note" id="hint">Upar se Dine-in ya Delivery chunein.</div>
+
+      <div id="dineBox" style="display:none">
+        <span class="ck-lbl">Table chunein</span>
+        <div class="ck-seg" id="tableSeg"></div>
+        <div id="chairWrap" style="display:none">
+          <span class="ck-lbl">Chair chunein</span>
+          <div class="ck-seg" id="chairSeg"></div>
+        </div>
+      </div>
+
+      <div id="delBox" style="display:none">
         <span class="ck-lbl">Aapka naam</span><input class="ck-in" id="cname" maxlength="60" autocomplete="name">
         <span class="ck-lbl">Mobile number (10 digit)</span><input class="ck-in" id="cphone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel">
         <span class="ck-lbl">Poora address</span><textarea class="ck-in" id="caddr" rows="3" maxlength="300" autocomplete="street-address"></textarea>
       </div>
-      <div class="ck-note">💵 Payment sirf Cash on Delivery (khana milne par paise den).</div>
-      <div class="ck-err" id="err"></div>
-      <button class="ck-btn" id="place">Order Confirm Karein</button>
-    </div>
-  </div>
 
-  <div id="done" class="ck-card ck-ok" style="display:none"></div>
+      <div class="ck-note" id="note" style="display:none">💵 Payment sirf Cash on Delivery (khana milne par paise den).</div>
+      <div class="ck-err" id="err"></div>
+      <button class="ck-btn" id="place" style="display:none">Order Confirm Karein</button>
+    </div>
+    <a href="orders.html" class="ck-link">📦 Mere Orders dekhein</a>
+  </div>
 </div>
 
 <script src="assets/menu-data.js"></script>
 <script src="assets/cart.js"></script>
 <script type="module">
-let db=null,fs=null;
-try{
-  ({db}=await import('./assets/firebase.js'));
-  fs=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js');
-}catch(e){db=null;fs=null}
+let db = null, fs = null;
+try {
+  ({ db } = await import("./assets/firebase.js"));
+  fs = await import("https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js");
+} catch (e) { db = null; fs = null; }
 
-const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const CHAIRS={1:4,2:4,3:2,4:2};
-const table=Number(sessionStorage.getItem('farkiya_table'))||0;
-const hasTable=!!CHAIRS[table];
-let mode=hasTable?'dinein':'delivery',chair=0,busy=false,finished=false;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const CHAIRS = { 1: 4, 2: 4, 3: 2, 4: 2 };
+let mode = "", table = 0, chair = 0, busy = false, finished = false;
 
-function drawMode(){
-  const seg=$('modeSeg');
-  if(hasTable){
-    seg.innerHTML='<button data-m="dinein" class="'+(mode==='dinein'?'on':'')+'">🍽️ Table '+table+' par</button>'+
-                  '<button data-m="delivery" class="'+(mode==='delivery'?'on':'')+'">🛵 Delivery</button>';
-    seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;drawMode()});
-  }else{
-    seg.innerHTML='<button class="on" style="cursor:default">🛵 Delivery (bahar se order)</button>';
+function btn(label, cls, fn) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = label;
+  if (cls) b.className = cls;
+  b.onclick = fn;
+  return b;
+}
+function fail(m) { $("err").textContent = m; }
+
+function drawMode() {
+  const seg = $("modeSeg");
+  seg.innerHTML = "";
+  seg.append(
+    btn("🍽️ Dine-in", mode === "dinein" ? "on" : "", () => { mode = "dinein"; drawAll(); }),
+    btn("🛵 Delivery", mode === "delivery" ? "on" : "", () => { mode = "delivery"; drawAll(); })
+  );
+}
+
+function drawDine() {
+  $("dineBox").style.display = mode === "dinein" ? "" : "none";
+  if (mode !== "dinein") return;
+
+  const ts = $("tableSeg");
+  ts.innerHTML = "";
+  if (!table) {
+    [1, 2, 3, 4].forEach(n => ts.append(btn("Table " + n, "", () => { table = n; chair = 0; drawAll(); })));
+  } else {
+    ts.append(
+      btn("Table " + table + " ✓", "on", () => {}),
+      btn("✏️ Badlein", "ck-chg", () => { table = 0; chair = 0; drawAll(); })
+    );
   }
-  $('dineBox').style.display=mode==='dinein'?'':'none';
-  $('delBox').style.display=mode==='delivery'?'':'none';
-  if(mode==='dinein')drawChairs();
-}
-function drawChairs(){
-  const seg=$('chairSeg');seg.innerHTML='';
-  for(let i=1;i<=CHAIRS[table];i++){
-    const b=document.createElement('button');
-    b.textContent='Chair '+i;if(chair===i)b.className='on';
-    b.onclick=()=>{chair=i;drawChairs()};
-    seg.appendChild(b);
+
+  $("chairWrap").style.display = table ? "" : "none";
+  const cs = $("chairSeg");
+  cs.innerHTML = "";
+  if (table) {
+    if (!chair) {
+      for (let i = 1; i <= CHAIRS[table]; i++) {
+        cs.append(btn("Chair " + i, "", () => { chair = i; drawAll(); }));
+      }
+    } else {
+      cs.append(
+        btn("Chair " + chair + " ✓", "on", () => {}),
+        btn("✏️ Badlein", "ck-chg", () => { chair = 0; drawAll(); })
+      );
+    }
   }
 }
-function drawLines(){
-  if(finished)return;
-  const its=FCart.items();
-  $('empty').style.display=its.length?'none':'';
-  $('main').style.display=its.length?'':'none';
-  $('lines').innerHTML=its.map(i=>{
-    const at=' data-slug="'+esc(i.slug)+'"'+(i.variant?' data-v="'+esc(i.variant)+'"':'');
-    return '<div class="ck-line"><div><div class="ck-name">'+esc(i.name)+'</div><div class="ck-sub">₹'+i.price+' × '+i.qty+' = ₹'+i.sub+'</div></div>'+
-      '<div class="ck-ctl"><button class="fcx-b" data-fcx="dec"'+at+'>−</button><span class="fcx-q">'+i.qty+'</span><button class="fcx-b" data-fcx="inc"'+at+'>+</button></div></div>';
-  }).join('');
-  $('total').textContent='₹'+FCart.total();
-}
-document.addEventListener('fcart:change',drawLines);
 
-function normPhone(v){
-  let d=v.replace(/\D/g,'');
-  if(d.length===12&&d.startsWith('91'))d=d.slice(2);
-  if(d.length===11&&d.startsWith('0'))d=d.slice(1);
+function drawAll() {
+  drawMode();
+  drawDine();
+  $("delBox").style.display = mode === "delivery" ? "" : "none";
+  $("hint").style.display = mode === "" ? "" : "none";
+  $("note").style.display = mode === "" ? "none" : "";
+  const ready = mode === "delivery" || (mode === "dinein" && table && chair);
+  $("place").style.display = ready ? "" : "none";
+  fail("");
+}
+
+function drawLines() {
+  if (finished) return;
+  const its = FCart.items();
+  $("empty").style.display = its.length ? "none" : "";
+  $("main").style.display = its.length ? "" : "none";
+  $("lines").innerHTML = its.map(i => {
+    const at = ' data-slug="' + esc(i.slug) + '"' + (i.variant ? ' data-v="' + esc(i.variant) + '"' : "");
+    return '<div class="ck-line"><div><div class="ck-name">' + esc(i.name) + '</div><div class="ck-sub">₹' + i.price + " × " + i.qty + " = ₹" + i.sub + "</div></div>" +
+      '<div class="ck-ctl"><button class="fcx-b" data-fcx="dec"' + at + '>−</button><span class="fcx-q">' + i.qty + '</span><button class="fcx-b" data-fcx="inc"' + at + ">+</button></div></div>";
+  }).join("");
+  $("total").textContent = "₹" + FCart.total();
+}
+document.addEventListener("fcart:change", drawLines);
+
+function normPhone(v) {
+  let d = v.replace(/\D/g, "");
+  if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+  if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
   return d;
 }
-function fail(m){$('err').textContent=m}
 
-$('place').onclick=async()=>{
-  if(busy)return;fail('');
-  const its=FCart.items();if(!its.length)return;
-  const order={
-    type:mode,
-    items:its.map(i=>({name:i.name,qty:i.qty,price:i.price})),
-    total:FCart.total(),
-    status:'pending'
+function saveMine(id) {
+  try {
+    const k = "farkiya_my_orders";
+    let l = [];
+    try { l = JSON.parse(localStorage.getItem(k)) || []; } catch (e) {}
+    l.unshift({ id: id, t: Date.now() });
+    localStorage.setItem(k, JSON.stringify(l.slice(0, 30)));
+  } catch (e) {}
+}
+
+$("place").onclick = async () => {
+  if (busy) return;
+  fail("");
+  const its = FCart.items();
+  if (!its.length) return;
+
+  const order = {
+    type: mode,
+    items: its.map(i => ({ name: i.name, qty: i.qty, price: i.price })),
+    total: FCart.total(),
+    status: "pending"
   };
-  if(mode==='dinein'){
-    if(!chair){fail('Pehle apni chair chunein.');return}
-    order.table=table;order.chair=chair;
-  }else{
-    const name=$('cname').value.trim(),phone=normPhone($('cphone').value),addr=$('caddr').value.trim();
-    if(name.length<2){fail('Apna naam likhein.');return}
-    if(!/^[6-9]\d{9}$/.test(phone)){fail('Sahi 10 digit ka mobile number likhein.');return}
-    if(addr.length<6){fail('Poora address likhein.');return}
-    order.name=name;order.phone=phone;order.address=addr;
+
+  if (mode === "dinein") {
+    if (!table) { fail("Pehle table chunein."); return; }
+    if (!chair) { fail("Pehle apni chair chunein."); return; }
+    order.table = table;
+    order.chair = chair;
+  } else if (mode === "delivery") {
+    const name = $("cname").value.trim(), phone = normPhone($("cphone").value), addr = $("caddr").value.trim();
+    if (name.length < 2) { fail("Apna naam likhein."); return; }
+    if (!/^[6-9]\d{9}$/.test(phone)) { fail("Sahi 10 digit ka mobile number likhein."); return; }
+    if (addr.length < 6) { fail("Poora address likhein."); return; }
+    order.name = name;
+    order.phone = phone;
+    order.address = addr;
+  } else {
+    fail("Pehle Dine-in ya Delivery chunein.");
+    return;
   }
-  busy=true;$('place').disabled=true;$('place').textContent='Order bhej rahe hain...';
-  try{
-    if(!db||!fs)throw new Error('no-db');
-    order.createdAt=fs.serverTimestamp();
-    const ref=await fs.addDoc(fs.collection(db,'orders'),order);
-    finished=true;
-    const where=order.type==='dinein'?'Table '+table+', Chair '+chair:'Delivery: '+esc(order.address);
+
+  busy = true;
+  $("place").disabled = true;
+  $("place").textContent = "Order bhej rahe hain...";
+  try {
+    if (!db || !fs) throw new Error("no-db");
+    order.createdAt = fs.serverTimestamp();
+    const ref = await fs.addDoc(fs.collection(db, "orders"), order);
+    finished = true;
+    saveMine(ref.id);
     FCart.clear();
-    $('main').style.display='none';$('empty').style.display='none';
-    $('done').style.display='';
-    $('done').innerHTML='<div style="font-size:48px">✅</div><h2>Order mil gaya!</h2>'+
-      '<p>Order no: <b>'+ref.id.slice(0,5).toUpperCase()+'</b></p><p>'+where+'</p>'+
-      '<p>💵 Cash on Delivery</p><p style="opacity:.75">Hum jaldi aapka order taiyaar karenge. Dhanyavaad! 🙏</p>'+
-      '<a class="ck-btn" href="menu.html" style="display:block;text-decoration:none;box-sizing:border-box">Menu par wapas</a>';
-  }catch(e){
-    busy=false;$('place').disabled=false;$('place').textContent='Order Confirm Karein';
-    fail('Order nahi ja paya. Dobara try karein, ya WhatsApp par order karein: '+(window.WHATSAPP||'9508970050'));
+    location.href = "orders.html?new=" + encodeURIComponent(ref.id);
+  } catch (e) {
+    busy = false;
+    $("place").disabled = false;
+    $("place").textContent = "Order Confirm Karein";
+    fail("Order nahi ja paya. Dobara try karein, ya WhatsApp par order karein: " + (window.WHATSAPP || "9508970050"));
   }
 };
 
-drawMode();drawLines();
+drawAll();
+drawLines();
 </script>
 </body></html>
