@@ -79,7 +79,27 @@ st.textContent='.fcx-row{display:flex;align-items:center;gap:8px;margin-top:8px}
 '.fcx-q{min-width:22px;text-align:center;font-weight:700}';
 document.head.appendChild(st);
 
+/* Cart ke bagal me "Sign in" / customer ka naam */
+function injectAccount(){
+  var cl=document.querySelector('.cart-link[href="cart.html"]');
+  if(!cl||document.querySelector('[data-acc]'))return;
+  var n='';
+  try{n=localStorage.getItem('farkiya_cust_name')||''}catch(e){}
+  var acc=document.createElement('a');
+  acc.className='cart-link';
+  acc.setAttribute('data-acc','1');
+  acc.href='account.html';
+  acc.style.fontSize='.85em';
+  acc.textContent=n?'👤 '+n.split(' ')[0].slice(0,10):'👤 Sign in';
+  var w=document.createElement('span');
+  w.style.cssText='display:flex;align-items:center;gap:14px';
+  cl.parentNode.insertBefore(w,cl);
+  w.appendChild(acc);
+  w.appendChild(cl);
+}
+
 window.addEventListener('storage',refresh);
 window.FCart={add:function(s,v){change(s,v,1)},change:change,items:items,count:count,total:total,clear:clear,refresh:refresh};
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',refresh);else refresh();
+function start(){injectAccount();refresh()}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
