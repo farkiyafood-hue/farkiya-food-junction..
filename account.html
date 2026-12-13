@@ -1,0 +1,199 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b09"><title>Mera Account | Farkiya Food Junction</title><link rel="stylesheet" href="assets/style.css">
+<style>
+.ac{background:#182018;border-radius:16px;padding:14px;margin:12px 0}
+.seg{display:flex;gap:8px;margin-bottom:6px}
+.seg button{flex:1;padding:11px;border-radius:12px;border:1px solid #e6bd70;background:transparent;color:#e6bd70;font-weight:700;cursor:pointer;font-size:15px}
+.seg button.on{background:#e6bd70;color:#111}
+.in{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:#0f140f;color:#fff;font-size:16px;margin:6px 0}
+.lbl{font-size:13px;opacity:.8;margin-top:10px;display:block}
+.btn{width:100%;padding:14px;border:0;border-radius:14px;background:#e6bd70;color:#111;font-size:17px;font-weight:800;cursor:pointer;margin-top:12px}
+.btn:disabled{opacity:.6}
+.btn.out{background:transparent;border:1px solid #e6bd70;color:#e6bd70}
+.msg{font-size:14px;margin-top:8px;min-height:18px;color:#ff8a80}
+.msg.ok{color:#8ee0a8}
+.note{font-size:13px;opacity:.75;margin-top:8px}
+.lnk{display:block;text-align:center;color:#e6bd70;margin:14px 0;font-weight:700;text-decoration:none}
+</style></head>
+<body class="page-enter">
+<div class="wrap">
+  <div class="topbar"><a class="mini-brand" href="index.html"><img src="assets/logo.png" alt=""><span>Farkiya</span></a><a class="cart-link" href="menu.html">← Menu</a></div>
+  <header class="page-head"><h1>Mera Account</h1><p>Sign in karke apni details yaad rakhein</p></header>
+
+  <div id="loading" class="ac" style="text-align:center;opacity:.8">⏳ Check ho raha hai...</div>
+
+  <div id="outBox" style="display:none">
+    <div class="ac">
+      <div class="seg"><button id="tabIn" class="on">Sign in</button><button id="tabUp">Naya account</button></div>
+      <div id="nameRow" style="display:none"><span class="lbl">Aapka naam</span><input class="in" id="fname" maxlength="60" autocomplete="name"></div>
+      <span class="lbl">Email</span><input class="in" id="femail" type="email" inputmode="email" autocomplete="email">
+      <span class="lbl">Password (kam se kam 6 akshar)</span><input class="in" id="fpass" type="password" autocomplete="current-password">
+      <div class="msg" id="fmsg"></div>
+      <button class="btn" id="fgo">Sign in</button>
+      <a href="#" id="forgot" class="lnk">Password bhool gaye?</a>
+      <div class="note">Sign in zaroori nahi hai. Bina sign in ke bhi order kar sakte hain.</div>
+    </div>
+  </div>
+
+  <div id="inBox" style="display:none">
+    <div class="ac"><b id="hello"></b><div class="note" id="mail"></div></div>
+    <div class="ac">
+      <b>Meri details</b>
+      <span class="lbl">Naam</span><input class="in" id="pname" maxlength="60" autocomplete="name">
+      <span class="lbl">Mobile number (10 digit)</span><input class="in" id="pphone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel">
+      <span class="lbl">Delivery address</span><textarea class="in" id="paddr" rows="3" maxlength="300" autocomplete="street-address"></textarea>
+      <div class="msg" id="pmsg"></div>
+      <button class="btn" id="psave">Details save karein</button>
+      <div class="note">Ye details delivery order me apne aap bhar jayengi.</div>
+    </div>
+    <a href="orders.html" class="lnk">📦 Mere Orders dekhein</a>
+    <button class="btn out" id="logout">Logout</button>
+  </div>
+</div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const NAME_KEY = "farkiya_cust_name";
+
+function setHint(n) {
+  try { if (n) localStorage.setItem(NAME_KEY, n); else localStorage.removeItem(NAME_KEY); } catch (e) {}
+}
+function goNext() {
+  const n = new URLSearchParams(location.search).get("next");
+  if (n && /^[a-z0-9-]+\.html$/i.test(n)) location.href = n;
+}
+function msg(el, text, ok) {
+  el.textContent = text;
+  el.className = "msg" + (ok ? " ok" : "");
+}
+function errText(e) {
+  const c = (e && e.code) || "";
+  if (c === "auth/invalid-credential" || c === "auth/wrong-password" || c === "auth/user-not-found") return "Email ya password galat hai.";
+  if (c === "auth/email-already-in-use") return "Is email se account pehle se bana hai. 'Sign in' chunein.";
+  if (c === "auth/weak-password") return "Password kam se kam 6 akshar ka rakhein.";
+  if (c === "auth/invalid-email") return "Sahi email likhein.";
+  if (c === "auth/too-many-requests") return "Bahut baar koshish ho gayi. Thodi der baad try karein.";
+  if (c === "auth/network-request-failed") return "Internet check karein.";
+  return "Kuch gadbad hui. Dobara try karein.";
+}
+
+let cauth = null, cdb = null, A = null, F = null;
+try {
+  ({ cauth, cdb } = await import("./assets/customer-auth.js"));
+  A = await import("https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js");
+  F = await import("https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js");
+} catch (e) { cauth = null; }
+
+if (!cauth) {
+  $("loading").textContent = "Page load nahi ho paya. Internet check karke page refresh karein.";
+} else {
+  init();
+}
+
+function init() {
+  let up = false;
+
+  function drawTabs() {
+    $("tabIn").className = up ? "" : "on";
+    $("tabUp").className = up ? "on" : "";
+    $("nameRow").style.display = up ? "" : "none";
+    $("fgo").textContent = up ? "Account banayein" : "Sign in";
+    $("fpass").autocomplete = up ? "new-password" : "current-password";
+    msg($("fmsg"), "");
+  }
+  $("tabIn").onclick = () => { up = false; drawTabs(); };
+  $("tabUp").onclick = () => { up = true; drawTabs(); };
+
+  async function showProfile(u) {
+    let d = {};
+    try {
+      const s = await F.getDoc(F.doc(cdb, "users", u.uid));
+      if (s.exists()) d = s.data();
+    } catch (e) {}
+    const name = d.name || u.displayName || "";
+    $("hello").textContent = "Namaste" + (name ? ", " + name : "") + " 👋";
+    $("mail").textContent = u.email || "";
+    $("pname").value = name;
+    $("pphone").value = d.phone || "";
+    $("paddr").value = d.address || "";
+    setHint(name || (u.email || "").split("@")[0]);
+  }
+
+  $("fgo").onclick = async () => {
+    const email = $("femail").value.trim().toLowerCase();
+    const pass = $("fpass").value;
+    const name = $("fname").value.trim();
+    msg($("fmsg"), "");
+    if (!email || !pass) { msg($("fmsg"), "Email aur password likhein."); return; }
+    if (up && name.length < 2) { msg($("fmsg"), "Apna naam likhein."); return; }
+    $("fgo").disabled = true;
+    try {
+      if (up) {
+        const cr = await A.createUserWithEmailAndPassword(cauth, email, pass);
+        try { await A.updateProfile(cr.user, { displayName: name }); } catch (e) {}
+        try { await F.setDoc(F.doc(cdb, "users", cr.user.uid), { name: name, phone: "", address: "" }); } catch (e) {}
+        await showProfile(cr.user);
+      } else {
+        await A.signInWithEmailAndPassword(cauth, email, pass);
+      }
+      goNext();
+    } catch (e) {
+      msg($("fmsg"), errText(e));
+    }
+    $("fgo").disabled = false;
+  };
+
+  $("forgot").onclick = async (ev) => {
+    ev.preventDefault();
+    const email = $("femail").value.trim().toLowerCase();
+    if (!email) { msg($("fmsg"), "Pehle upar apna email likhein."); return; }
+    try {
+      await A.sendPasswordResetEmail(cauth, email);
+      msg($("fmsg"), "Password badalne ka link email par bhej diya gaya hai (Spam folder bhi dekhein).", true);
+    } catch (e) {
+      msg($("fmsg"), errText(e));
+    }
+  };
+
+  $("psave").onclick = async () => {
+    const u = cauth.currentUser;
+    if (!u) return;
+    const name = $("pname").value.trim();
+    const phone = $("pphone").value.replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "").replace(/^0(?=\d{10}$)/, "");
+    const addr = $("paddr").value.trim();
+    msg($("pmsg"), "");
+    if (name.length < 2) { msg($("pmsg"), "Apna naam likhein."); return; }
+    if (phone && !/^[6-9]\d{9}$/.test(phone)) { msg($("pmsg"), "Sahi 10 digit ka mobile number likhein."); return; }
+    $("psave").disabled = true;
+    try {
+      await F.setDoc(F.doc(cdb, "users", u.uid), { name: name, phone: phone, address: addr });
+      try { await A.updateProfile(u, { displayName: name }); } catch (e) {}
+      setHint(name);
+      $("hello").textContent = "Namaste, " + name + " 👋";
+      msg($("pmsg"), "✅ Details save ho gayi.", true);
+    } catch (e) {
+      msg($("pmsg"), "Save nahi ho paya. Dobara try karein.");
+    }
+    $("psave").disabled = false;
+  };
+
+  $("logout").onclick = async () => {
+    await A.signOut(cauth);
+    setHint(null);
+  };
+
+  A.onAuthStateChanged(cauth, async (u) => {
+    $("loading").style.display = "none";
+    if (!u) {
+      setHint(null);
+      $("inBox").style.display = "none";
+      $("outBox").style.display = "";
+      drawTabs();
+      return;
+    }
+    $("outBox").style.display = "none";
+    $("inBox").style.display = "";
+    await showProfile(u);
+  });
+}
+</script>
+</body></html>
