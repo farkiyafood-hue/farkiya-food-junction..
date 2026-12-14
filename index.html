@@ -1,1 +1,235 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b09"><title>Farkiya Food Junction</title><link rel="stylesheet" href="assets/style.css"></head><body><main class="home-hero page-enter"><img class="home-logo" src="assets/logo.png" alt="Farkiya Food Junction logo"><div class="eyebrow">Good Food • Great Moments</div><h1 class="home-title">Farkiya Food Junction</h1><p class="sub">A TASTE TO REMEMBER</p><img class="hero-food" src="assets/front.jpg" alt="Delicious restaurant food"><a class="btn open-menu" href="menu.html">OPEN MENU <span>↗</span></a><p class="home-note">Fresh flavours. Happy moments. Every time.</p></main><script>document.querySelectorAll('a').forEach(a=>a.addEventListener('click',e=>{if(a.href.includes('menu.html')){e.preventDefault();document.body.classList.add('page-leaving');setTimeout(()=>location.href=a.href,180)}}));</script></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b09"><title>Farkiya Food Junction | Fresh, Tasty, Made with Care</title><link rel="stylesheet" href="assets/style.css">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="assets/logo.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Farkiya">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+.fp-brand{display:flex;align-items:center;gap:12px;padding:18px 0 12px}
+.fp-brand img{width:64px;height:64px;border-radius:50%;object-fit:cover}
+.fp-name{font-family:"Playfair Display",Georgia,"Times New Roman",serif;font-size:32px;color:#e6bd70;line-height:1}
+.fp-sub{font-size:11px;letter-spacing:.28em;color:#cfc8b2;margin-top:6px}
+.fp-navwrap{position:sticky;top:0;z-index:50;background:rgba(9,11,9,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid rgba(230,189,112,.18)}
+.fp-nav{display:flex;gap:4px;padding:8px 0;overflow-x:auto}
+.fp-nav a,.fp-nav button{flex:1 0 auto;min-width:62px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 8px;border-radius:12px;border:0;background:transparent;color:#f4efe0;font:inherit;font-size:12px;text-decoration:none;cursor:pointer;position:relative;white-space:nowrap}
+.fp-nav a:active,.fp-nav button:active,.fp-nav button.on{background:rgba(230,189,112,.14);color:#e6bd70}
+.fp-nav i{font-style:normal;font-size:19px}
+.fp-bdg{position:absolute;top:2px;right:10px;min-width:17px;height:17px;border-radius:9px;background:#e6bd70;color:#2c2308;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.fp-search{display:none;padding:4px 0 12px}
+.fp-search.open{display:block}
+.fp-in{width:100%;box-sizing:border-box;padding:13px 14px;border-radius:14px;border:1px solid rgba(230,189,112,.4);background:#0f140f;color:#fff;font-size:16px}
+.fp-res{max-height:58vh;overflow:auto;margin-top:8px}
+.fp-r{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.07)}
+.fp-r img{width:58px;height:58px;border-radius:12px;object-fit:cover;flex:0 0 auto;background:#182018}
+.fp-r .t{flex:1;min-width:0}
+.fp-r .n{font-weight:600;font-size:15px;color:#f4efe0;text-decoration:none}
+.fp-r .m{font-size:12px;opacity:.8;margin-top:2px}
+.fp-r .fc-ctl{flex:0 0 auto;min-width:112px}
+.fp-hint{padding:14px 4px;font-size:14px;opacity:.7}
+.fp-hero{display:grid;gap:14px;margin:16px 0 6px}
+.fp-hero-img{position:relative;border-radius:26px;overflow:hidden;aspect-ratio:1/1;background:#0f140f;border:1px solid rgba(230,189,112,.28);box-shadow:0 18px 40px rgba(0,0,0,.5)}
+.fp-hero-img img{width:100%;height:100%;object-fit:cover;display:block;animation:fp-zoom 9s ease-in-out infinite alternate}
+.fp-kick{font-size:12px;letter-spacing:.22em;color:#e6bd70;font-weight:600}
+.fp-h1{font-family:"Playfair Display",Georgia,"Times New Roman",serif;font-size:38px;line-height:1.08;color:#f4efe0;margin:6px 0 8px}
+.fp-h2{font-family:"Playfair Display",Georgia,"Times New Roman",serif;font-size:28px;color:#f4efe0;margin:26px 0 4px}
+.fp-sub2{font-size:14px;opacity:.75;margin:0 0 6px}
+.fp-st{color:#e6bd70;letter-spacing:1px}
+.fp-rt{font-size:15px;margin-bottom:6px}
+.fp-rt b{color:#f4efe0}
+.fp-desc{font-size:15px;line-height:1.5;color:#cfc8b2;margin:6px 0 10px}
+.fp-price{font-size:22px;font-weight:700;color:#e6bd70}
+.fp-card{background:#182018;border:1px solid rgba(230,189,112,.2);border-radius:22px;overflow:hidden;margin:18px 0;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.fp-img{position:relative;display:block;aspect-ratio:16/11;background:#0f140f;overflow:hidden}
+.fp-img img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .6s}
+.fp-card:active .fp-img img{transform:scale(1.04)}
+.fp-tag{position:absolute;left:12px;top:12px;background:#e6bd70;color:#2c2308;font-size:12px;font-weight:700;padding:4px 11px;border-radius:12px}
+.fp-chip{position:absolute;right:12px;top:12px;background:rgba(9,11,9,.78);padding:4px 10px;border-radius:12px;font-size:13px}
+.fp-body{padding:14px 16px 16px}
+.fp-h3{font-family:"Playfair Display",Georgia,"Times New Roman",serif;font-size:24px;color:#f4efe0;margin:0}
+.fp-row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.fp-row .fc-ctl{min-width:130px}
+.fp-rev{opacity:0;transform:translateY(28px);transition:opacity .6s ease,transform .6s ease}
+.fp-rev.in{opacity:1;transform:none}
+.fp-foot{text-align:center;padding:26px 0 10px;font-size:14px;opacity:.85;line-height:1.7}
+.fp-foot a{display:block;color:#e6bd70;margin-top:4px}
+.fp-bar{display:none;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;padding:14px 18px;border-radius:16px;background:#e6bd70;color:#2c2308;font-weight:800;text-decoration:none;box-shadow:0 10px 28px rgba(0,0,0,.55)}
+.fp-bar span.row{display:flex;justify-content:space-between;align-items:center}
+.fp-dbg{background:#182018;border-radius:12px;padding:10px 12px;margin:12px 0;font-size:13px;line-height:1.6}
+@keyframes fp-zoom{from{transform:scale(1)}to{transform:scale(1.07)}}
+</style></head>
+<body class="page-enter" style="padding-bottom:96px">
+
+<div class="wrap">
+  <header class="fp-brand">
+    <img src="assets/logo.png" alt="Farkiya Food Junction logo">
+    <div><div class="fp-name">Farkiya</div><div class="fp-sub">FOOD JUNCTION</div></div>
+  </header>
+</div>
+
+<div class="fp-navwrap"><div class="wrap">
+  <nav class="fp-nav">
+    <a href="menu.html"><i>🍽️</i>Menu</a>
+    <a href="cart.html"><i>🛒</i>Cart<span class="fp-bdg" data-cart-count></span></a>
+    <a href="orders.html"><i>📦</i>My Orders</a>
+    <button type="button" id="fpSearchBtn"><i>🔍</i>Search</button>
+    <a href="account.html"><i>👤</i><span id="fpAcc">Sign in</span></a>
+  </nav>
+  <div class="fp-search" id="fpSearch">
+    <input class="fp-in" id="fpIn" placeholder="Search dishes, e.g. momos, pizza…" autocomplete="off">
+    <div class="fp-res" id="fpRes"></div>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <section id="fpHero"></section>
+  <div id="offerStory"></div>
+  <h2 class="fp-h2">Our Famous Picks</h2>
+  <p class="fp-sub2">Most loved dishes at Farkiya, freshly made for you.</p>
+  <section id="fpCards"></section>
+  <div id="fpDbg"></div>
+</main>
+
+<footer class="wrap fp-foot">
+  <b>Farkiya Food Junction</b>
+  <div>Good Food • Great Moments</div>
+  <a id="fpWa" target="_blank" rel="noopener">WhatsApp: 9508970050</a>
+  <a id="fpMap" target="_blank" rel="noopener">View Restaurant Location ↗</a>
+  <div style="margin-top:12px">X9MR+295, Farakia, Bihar 854304, India</div>
+</footer>
+
+<a class="fp-bar" id="fpBar" href="cart.html"><span class="row"><span>🛒 View cart · <span class="c"></span></span><b class="t"></b></span></a>
+
+<script src="assets/menu-data.js"></script>
+<script src="assets/featured.js"></script>
+<script src="assets/offers.js"></script>
+<script src="assets/offers-ui.js"></script>
+<script src="assets/ratings.js" onerror="this.remove()"></script>
+<script src="assets/cart.js"></script>
+<script>
+(function () {
+var $ = function (i) { return document.getElementById(i); };
+var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+function menu() { return window.FARKIYA_MENU || []; }
+function pick(it) {
+  var m = menu(), f = String(it.find || "").toLowerCase().trim(), sl = it.slug;
+  for (var i = 0; i < m.length; i++) {
+    if (sl) { if (m[i].slug === sl) return m[i]; }
+    else if (f && String(m[i].name).toLowerCase().indexOf(f) > -1) return m[i];
+  }
+  return null;
+}
+function price(p) {
+  if (p && typeof p === "object") return Object.keys(p).map(function (k) { return k + " ₹" + p[k]; }).join(" / ");
+  return "₹" + p;
+}
+function stars(r) {
+  var n = Math.max(0, Math.min(5, Math.round(r)));
+  return "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
+}
+var seed = {};
+function rate(slug) {
+  var s = seed[slug];
+  if (window.FRatings && FRatings.html) return FRatings.html(slug, s);
+  return s ? '<span class="fp-st">' + stars(s) + "</span> <b>" + s.toFixed(1) + "</b>" : "";
+}
+function img(slug, name) {
+  return '<img src="assets/menu/' + encodeURIComponent(slug) + '.jpg" alt="' + esc(name) + '" loading="lazy" onerror="this.style.opacity=0">';
+}
+
+var F = (window.FARKIYA_FEATURED || []).map(function (f) { var m = pick(f); return m ? { m: m, f: f } : null; }).filter(Boolean);
+F.forEach(function (x) { if (x.f.rating) seed[x.m.slug] = Number(x.f.rating); });
+
+function hero(x) {
+  var m = x.m, f = x.f, t = f.title || m.name;
+  return '<div class="fp-hero fp-rev"><div class="fp-hero-img">' + img(m.slug, t) + (f.tag ? '<span class="fp-tag">' + esc(f.tag) + "</span>" : "") + "</div>" +
+    '<div><div class="fp-kick">MOST LOVED</div><h1 class="fp-h1">' + esc(t) + '</h1>' +
+    '<div class="fp-rt" data-rt="' + esc(m.slug) + '" data-seed="' + (f.rating || "") + '">' + rate(m.slug) + "</div>" +
+    '<p class="fp-desc">' + esc(f.desc || "") + '</p><div class="fp-price">' + price(m.price) + "</div>" +
+    '<div class="fc-ctl" data-cart-slug="' + esc(m.slug) + '" style="max-width:220px"></div></div></div>';
+}
+function card(x) {
+  var m = x.m, f = x.f, t = f.title || m.name;
+  return '<article class="fp-card fp-rev"><a class="fp-img" href="food.html?id=' + encodeURIComponent(m.slug) + '">' + img(m.slug, t) +
+    (f.tag ? '<span class="fp-tag">' + esc(f.tag) + "</span>" : "") +
+    '<span class="fp-chip fp-rt" data-rt="' + esc(m.slug) + '" data-seed="' + (f.rating || "") + '">' + rate(m.slug) + "</span></a>" +
+    '<div class="fp-body"><h3 class="fp-h3">' + esc(t) + '</h3><p class="fp-desc">' + esc(f.desc || "") + "</p>" +
+    '<div class="fp-row"><span class="fp-price">' + price(m.price) + '</span><div class="fc-ctl" data-cart-slug="' + esc(m.slug) + '"></div></div></div></article>';
+}
+
+function reveal() {
+  var els = document.querySelectorAll(".fp-rev:not(.in)");
+  if (!("IntersectionObserver" in window)) { els.forEach(function (e) { e.classList.add("in"); }); return; }
+  var io = new IntersectionObserver(function (en) {
+    en.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+  }, { threshold: 0.12 });
+  els.forEach(function (e) { io.observe(e); });
+}
+
+$("fpHero").innerHTML = F.length ? hero(F[0]) : "";
+$("fpCards").innerHTML = F.slice(1).map(card).join("");
+if (!F.length) $("fpCards").innerHTML = '<div class="fp-hint">Famous items abhi load nahi ho paye. Page refresh karein.</div>';
+reveal();
+
+/* ---------- Search ---------- */
+var sb = $("fpSearchBtn"), sp = $("fpSearch"), si = $("fpIn"), sr = $("fpRes");
+function row(m) {
+  return '<div class="fp-r"><a href="food.html?id=' + encodeURIComponent(m.slug) + '">' + img(m.slug, m.name) + '</a>' +
+    '<div class="t"><a class="n" href="food.html?id=' + encodeURIComponent(m.slug) + '">' + esc(m.name) + "</a>" +
+    '<div class="m">' + esc(m.category || "") + " · " + price(m.price) + '</div><div class="m fp-rt" data-rt="' + esc(m.slug) + '" data-seed="' + (seed[m.slug] || "") + '">' + rate(m.slug) + "</div></div>" +
+    '<div class="fc-ctl" data-cart-slug="' + esc(m.slug) + '"></div></div>';
+}
+sb.onclick = function () {
+  var o = sp.classList.toggle("open");
+  sb.classList.toggle("on", o);
+  if (o) {
+    if (!si.value) sr.innerHTML = '<div class="fp-hint">Type a dish name, like “momos” or “pizza”.</div>';
+    setTimeout(function () { si.focus(); }, 60);
+  }
+};
+si.oninput = function () {
+  var q = si.value.toLowerCase().trim();
+  if (!q) { sr.innerHTML = '<div class="fp-hint">Type a dish name, like “momos” or “pizza”.</div>'; return; }
+  var r = menu().filter(function (it) { return (it.name + " " + (it.category || "")).toLowerCase().indexOf(q) > -1; }).slice(0, 30);
+  sr.innerHTML = r.length ? r.map(row).join("") : '<div class="fp-hint">No dish found. Try another name.</div>';
+  if (window.FCart) FCart.refresh();
+};
+
+/* ---------- Neeche cart ki patti ---------- */
+function bar() {
+  var n = (window.FCart ? FCart.count() : 0) + (window.FOffers ? FOffers.count() : 0);
+  var t = (window.FCart ? FCart.total() : 0) + (window.FOffers ? FOffers.total() : 0);
+  var b = $("fpBar");
+  if (n > 0) {
+    b.style.display = "block";
+    b.querySelector(".c").textContent = n + (n > 1 ? " items" : " item");
+    b.querySelector(".t").textContent = "₹" + t;
+  } else {
+    b.style.display = "none";
+  }
+}
+document.addEventListener("fcart:change", bar);
+
+/* ---------- Baaki chhoti cheezein ---------- */
+try {
+  var nm = localStorage.getItem("farkiya_cust_name");
+  if (nm) $("fpAcc").textContent = nm.split(" ")[0].slice(0, 9);
+} catch (e) {}
+$("fpWa").href = "https://wa.me/" + (window.WHATSAPP || "919508970050") + "?text=" + encodeURIComponent("Hello Farkiya Food Junction, I would like to place an order.");
+$("fpMap").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(window.LOCATION || "Farkiya Food Junction");
+
+if (/check/.test(location.search)) {
+  var h = '<div class="fp-dbg"><b>Famous items jaanch</b>';
+  (window.FARKIYA_FEATURED || []).forEach(function (f) {
+    var m = pick(f);
+    h += "<p>" + esc(f.find || f.slug) + " → " + (m ? esc(m.name) + " (" + esc(m.slug) + ")" : "NAHI MILA") + "</p>";
+  });
+  $("fpDbg").innerHTML = h + "</div>";
+}
+
+if (window.FCart) FCart.refresh();
+bar();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
+})();
+</script>
+</body></html>
