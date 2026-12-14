@@ -34,7 +34,7 @@ window.FARKIYA_OFFERS = [
     price: 150,                              // offer ka price
 
     start: "",                               // kab se. Khali = abhi se
-    end: "2026-12-31 23:59",                 // kab tak. Khali = jab tak band na karo
+    end: "2026-12-18 23:59",                 // kab tak. Khali = jab tak band na karo
 
     theme: "green"                           // rang: "green", "red" ya "gold"
   }
