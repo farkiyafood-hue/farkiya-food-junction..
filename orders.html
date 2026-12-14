@@ -65,7 +65,9 @@ function draw(card, o, t) {
   const m = MSG[st] || MSG.pending;
   const d = o.createdAt && o.createdAt.toDate ? o.createdAt.toDate() : new Date(t || Date.now());
   const when = d.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
-  const tag = o.type === "delivery" ? "🛵 Delivery" : "🍽️ Table " + esc(o.table) + " · Chair " + esc(o.chair);
+  const tag = o.type === "delivery"
+    ? "🛵 Delivery"
+    : "🍽️ Table " + esc(o.table) + (o.chair ? " · Chair " + esc(o.chair) : "");
   const addr = o.type === "delivery" ? '<div class="od-sub">📍 ' + esc(o.address) + "</div>" : "";
   const items = (o.items || []).map(i =>
     "<div>" + esc(i.name) + " × " + esc(i.qty) + " = ₹" + ((Number(i.price) || 0) * (Number(i.qty) || 1)) + "</div>"
