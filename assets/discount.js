@@ -6,7 +6,7 @@ window.FARKIYA_DISCOUNT = {
 
   enabled: true,           // true = discount chalu | false = band
 
-  percent: 10,             // kitne percent off (jaise 10, 15, 20). Zyada se zyada 50
+  percent: 5,             // kitne percent off (jaise 10, 15, 20). Zyada se zyada 50
 
   title: "Winter Special Offer",  // cart me ye naam dikhega (jaise "Diwali Offer", "Holi Offer")
 
