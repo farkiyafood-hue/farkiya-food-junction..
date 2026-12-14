@@ -61,6 +61,8 @@
 </div>
 
 <script src="assets/menu-data.js"></script>
+<script src="assets/offers.js"></script>
+<script src="assets/offers-ui.js"></script>
 <script src="assets/discount.js"></script>
 <script src="assets/cart.js"></script>
 <script type="module">
@@ -88,6 +90,19 @@ function getDiscount(sub) {
   const min = Number(c.minOrder) || 0;
   if (sub < min) return { amt: 0, pct: pct, title: title, need: min - sub, min: min };
   return { amt: Math.round(sub * pct / 100), pct: pct, title: title, need: 0 };
+}
+
+/* ---------- Cart ka hisaab: menu ki cheezein + combo offers ---------- */
+function calc() {
+  const mi = FCart.items();
+  const oi = window.FOffers ? FOffers.items() : [];
+  const msub = FCart.total();
+  const osub = oi.reduce((n, o) => n + o.sub, 0);
+  const sub = msub + osub;
+  const st = window.FARKIYA_OFFERS_SETTINGS || {};
+  const base = st.percentDiscountOnOffers ? sub : msub;
+  const d = getDiscount(base);
+  return { mi: mi, oi: oi, msub: msub, osub: osub, sub: sub, d: d, total: sub - d.amt, st: st };
 }
 
 /* Owner ke phone par notification (ntfy app) */
@@ -177,29 +192,45 @@ function drawAll() {
 
 function drawLines() {
   if (finished) return;
-  const its = FCart.items();
-  $("empty").style.display = its.length ? "none" : "";
-  $("main").style.display = its.length ? "" : "none";
-  $("lines").innerHTML = its.map(i => {
+  const c = calc();
+  const any = c.mi.length + c.oi.length > 0;
+  $("empty").style.display = any ? "none" : "";
+  $("main").style.display = any ? "" : "none";
+
+  let html = c.mi.map(i => {
     const at = ' data-slug="' + esc(i.slug) + '"' + (i.variant ? ' data-v="' + esc(i.variant) + '"' : "");
     return '<div class="ck-line"><div><div class="ck-name">' + esc(i.name) + '</div><div class="ck-sub">₹' + i.price + " × " + i.qty + " = ₹" + i.sub + "</div></div>" +
       '<div class="ck-ctl"><button class="fcx-b" data-fcx="dec"' + at + '>−</button><span class="fcx-q">' + i.qty + '</span><button class="fcx-b" data-fcx="inc"' + at + ">+</button></div></div>";
   }).join("");
 
-  const sub = FCart.total();
-  const d = getDiscount(sub);
+  html += c.oi.map(o => {
+    const at = ' data-oid="' + esc(o.id) + '"';
+    return '<div class="ck-line"><div><div class="ck-name">🎁 ' + esc(o.offer.title) + '</div><div class="ck-sub">' + esc(o.offer.text) + '</div><div class="ck-sub">₹' + o.price + " × " + o.qty + " = ₹" + o.sub + "</div></div>" +
+      '<div class="ck-ctl"><button class="fcx-b" data-ofx="dec"' + at + '>−</button><span class="fcx-q">' + o.qty + '</span><button class="fcx-b" data-ofx="inc"' + at + ">+</button></div></div>";
+  }).join("");
+  $("lines").innerHTML = html;
+
   let h = "";
-  if (d.amt > 0) {
-    h += '<div class="ck-row"><span>Subtotal</span><span>₹' + sub + "</span></div>" +
-         '<div class="ck-row ck-off"><span>🎁 ' + esc(d.title) + " (" + d.pct + "% off)</span><span>−₹" + d.amt + "</span></div>";
+  if (c.d.amt > 0) {
+    h += '<div class="ck-row"><span>Subtotal</span><span>₹' + c.sub + "</span></div>" +
+         '<div class="ck-row ck-off"><span>🎁 ' + esc(c.d.title) + " (" + c.d.pct + "% off)</span><span>−₹" + c.d.amt + "</span></div>";
   }
-  h += '<div class="ck-total"><span>Total</span><span>₹' + (sub - d.amt) + "</span></div>";
-  if (d.need > 0) {
-    h += '<div class="ck-hint">🎁 ₹' + d.min + " ya zyada ke order par " + d.pct + "% off milega. Bas ₹" + d.need + " ka aur saman jodein!</div>";
+  h += '<div class="ck-total"><span>Total</span><span>₹' + c.total + "</span></div>";
+  if (c.d.amt > 0 && c.osub > 0 && !c.st.percentDiscountOnOffers) {
+    h += '<div class="ck-note">Combo offer par alag se % discount nahi lagta.</div>';
+  }
+  if (c.d.need > 0) {
+    h += '<div class="ck-hint">🎁 ₹' + c.d.min + " ya zyada ke order par " + c.d.pct + "% off milega. Bas ₹" + c.d.need + " ka aur saman jodein!</div>";
   }
   $("sumrows").innerHTML = h;
 }
 document.addEventListener("fcart:change", drawLines);
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-ofx]");
+  if (!b || !window.FOffers) return;
+  FOffers.change(b.getAttribute("data-oid"), b.getAttribute("data-ofx") === "inc" ? 1 : -1);
+});
 
 function normPhone(v) {
   let d = v.replace(/\D/g, "");
@@ -221,20 +252,19 @@ function saveMine(id) {
 $("place").onclick = async () => {
   if (busy) return;
   fail("");
-  const its = FCart.items();
-  if (!its.length) return;
+  const c = calc();
+  if (!c.mi.length && !c.oi.length) return;
 
-  const sub = FCart.total();
-  const d = getDiscount(sub);
-  const lines = its.map(i => ({ name: i.name, qty: i.qty, price: i.price }));
-  if (d.amt > 0) {
-    lines.push({ name: "🎁 " + d.title + " (" + d.pct + "% off)", qty: 1, price: -d.amt });
+  const lines = c.mi.map(i => ({ name: i.name, qty: i.qty, price: i.price }));
+  c.oi.forEach(o => lines.push({ name: "🎁 " + o.offer.title + " (" + o.offer.text + ")", qty: o.qty, price: o.price }));
+  if (c.d.amt > 0) {
+    lines.push({ name: "🎁 " + c.d.title + " (" + c.d.pct + "% off)", qty: 1, price: -c.d.amt });
   }
 
   const order = {
     type: mode,
     items: lines,
-    total: sub - d.amt,
+    total: c.total,
     status: "pending"
   };
 
@@ -267,6 +297,7 @@ $("place").onclick = async () => {
     saveMine(ref.id);
     await pingOwner(order, ref.id);
     FCart.clear();
+    if (window.FOffers) FOffers.clear();
     location.href = "orders.html?new=" + encodeURIComponent(ref.id);
   } catch (e) {
     busy = false;
