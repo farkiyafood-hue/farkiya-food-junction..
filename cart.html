@@ -38,12 +38,10 @@
       <div class="ck-note" id="hint">Upar se Dine-in ya Delivery chunein.</div>
 
       <div id="dineBox" style="display:none">
-        <span class="ck-lbl">Table chunein</span>
+        <span class="ck-lbl">Table chunein (ek se zyada bhi chun sakte hain)</span>
         <div class="ck-seg" id="tableSeg"></div>
-        <div id="chairWrap" style="display:none">
-          <span class="ck-lbl">Chair chunein</span>
-          <div class="ck-seg" id="chairSeg"></div>
-        </div>
+        <div id="chairBox"></div>
+        <div class="ck-hint" id="seatSum" style="display:none"></div>
       </div>
 
       <div id="delBox" style="display:none">
@@ -75,7 +73,21 @@ try {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const CHAIRS = { 1: 4, 2: 4, 3: 2, 4: 2 };
-let mode = "", table = 0, chair = 0, busy = false, finished = false;
+let mode = "", sel = {}, busy = false, finished = false;
+
+/* ---------- Table aur chair ka chunav (ek se zyada) ---------- */
+function seatText() {
+  const ts = Object.keys(sel).map(Number).sort((a, b) => a - b);
+  return ts.map((t, i) => {
+    const cs = sel[t].slice().sort((a, b) => a - b);
+    const d = cs.length === CHAIRS[t] ? "Poori table" : "Chair " + cs.join(", ");
+    return (i === 0 ? "" : "Table ") + t + " (" + d + ")";
+  }).join(" + ");
+}
+function dineOk() {
+  const tn = Object.keys(sel);
+  return tn.length > 0 && tn.every(t => sel[t].length > 0);
+}
 
 /* ---------- Discount (settings: assets/discount.js) ---------- */
 function getDiscount(sub) {
@@ -111,9 +123,7 @@ const OWNER_URL = "https://farkiyafood-hue.github.io/farkiya-owner/";
 
 async function pingOwner(order, id) {
   try {
-    const where = order.type === "dinein"
-      ? "Table " + order.table + " · Chair " + order.chair
-      : "Delivery";
+    const where = order.type === "dinein" ? "Table " + order.table : "Delivery";
     const p = new URLSearchParams({
       title: "Naya Order #" + id.slice(0, 5).toUpperCase(),
       message: where + " · ₹" + order.total,
@@ -153,29 +163,46 @@ function drawDine() {
 
   const ts = $("tableSeg");
   ts.innerHTML = "";
-  if (!table) {
-    [1, 2, 3, 4].forEach(n => ts.append(btn("Table " + n, "", () => { table = n; chair = 0; drawAll(); })));
-  } else {
-    ts.append(
-      btn("Table " + table + " ✓", "on", () => {}),
-      btn("✏️ Badlein", "ck-chg", () => { table = 0; chair = 0; drawAll(); })
-    );
-  }
+  [1, 2, 3, 4].forEach(n => {
+    ts.append(btn("Table " + n + (sel[n] ? " ✓" : ""), sel[n] ? "on" : "", () => {
+      if (sel[n]) delete sel[n]; else sel[n] = [];
+      drawAll();
+    }));
+  });
 
-  $("chairWrap").style.display = table ? "" : "none";
-  const cs = $("chairSeg");
-  cs.innerHTML = "";
-  if (table) {
-    if (!chair) {
-      for (let i = 1; i <= CHAIRS[table]; i++) {
-        cs.append(btn("Chair " + i, "", () => { chair = i; drawAll(); }));
-      }
-    } else {
-      cs.append(
-        btn("Chair " + chair + " ✓", "on", () => {}),
-        btn("✏️ Badlein", "ck-chg", () => { chair = 0; drawAll(); })
-      );
+  const box = $("chairBox");
+  box.innerHTML = "";
+  Object.keys(sel).map(Number).sort((a, b) => a - b).forEach(t => {
+    const lab = document.createElement("span");
+    lab.className = "ck-lbl";
+    lab.textContent = "Table " + t + " ki chair chunein";
+    const seg = document.createElement("div");
+    seg.className = "ck-seg";
+    for (let i = 1; i <= CHAIRS[t]; i++) {
+      const on = sel[t].includes(i);
+      seg.append(btn("Chair " + i + (on ? " ✓" : ""), on ? "on" : "", () => {
+        const a = sel[t], k = a.indexOf(i);
+        if (k > -1) a.splice(k, 1); else a.push(i);
+        drawAll();
+      }));
     }
+    const all = sel[t].length === CHAIRS[t];
+    seg.append(btn(all ? "Poori table ✓" : "Poori table", all ? "on" : "ck-chg", () => {
+      sel[t] = all ? [] : Array.from({ length: CHAIRS[t] }, (_, k) => k + 1);
+      drawAll();
+    }));
+    box.append(lab, seg);
+  });
+
+  const sum = $("seatSum");
+  if (dineOk()) {
+    sum.style.display = "";
+    sum.textContent = "✅ Aapne chuna: Table " + seatText();
+  } else if (Object.keys(sel).length) {
+    sum.style.display = "";
+    sum.textContent = "Har chune hue table ki kam se kam ek chair chunein.";
+  } else {
+    sum.style.display = "none";
   }
 }
 
@@ -185,7 +212,7 @@ function drawAll() {
   $("delBox").style.display = mode === "delivery" ? "" : "none";
   $("hint").style.display = mode === "" ? "" : "none";
   $("note").style.display = mode === "" ? "none" : "";
-  const ready = mode === "delivery" || (mode === "dinein" && table && chair);
+  const ready = mode === "delivery" || (mode === "dinein" && dineOk());
   $("place").style.display = ready ? "" : "none";
   fail("");
 }
@@ -269,10 +296,9 @@ $("place").onclick = async () => {
   };
 
   if (mode === "dinein") {
-    if (!table) { fail("Pehle table chunein."); return; }
-    if (!chair) { fail("Pehle apni chair chunein."); return; }
-    order.table = table;
-    order.chair = chair;
+    if (!Object.keys(sel).length) { fail("Pehle table chunein."); return; }
+    if (!dineOk()) { fail("Har chune hue table ki kam se kam ek chair chunein."); return; }
+    order.table = seatText();
   } else if (mode === "delivery") {
     const name = $("cname").value.trim(), phone = normPhone($("cphone").value), addr = $("caddr").value.trim();
     if (name.length < 2) { fail("Apna naam likhein."); return; }
